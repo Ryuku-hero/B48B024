@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f3">
+  <title>簡易每日行事曆</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      color: #20322d;
+      background: #f6f7f3;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --green: #246b55;
+      --green-dark: #19523f;
+      --line: #dfe5de;
+      --muted: #68766e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    button, input { font: inherit; }
+    .page { width: min(100% - 32px, 720px); margin: 0 auto; padding: 42px 0 60px; }
+    header { margin-bottom: 28px; }
+    .eyebrow { margin: 0 0 8px; color: var(--green); font-size: .82rem; font-weight: 700; letter-spacing: .08em; }
+    .owner-title { margin: 0 0 8px; color: var(--green); font-size: 1rem; font-weight: 700; }
+    h1 { margin: 0; font-size: clamp(1.8rem, 6vw, 2.5rem); letter-spacing: .02em; }
+    .intro { margin: 10px 0 0; color: var(--muted); }
+    .panel { padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: 0 10px 32px rgb(34 56 45 / 5%); }
+    .date-row { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+    label { display: block; color: #405249; font-size: .92rem; font-weight: 650; }
+    input { width: 100%; min-height: 46px; margin-top: 7px; padding: 10px 12px; border: 1px solid #cbd5cc; border-radius: 10px; color: #20322d; background: #fff; }
+    input:focus, button:focus-visible { outline: 3px solid #a8d8c5; outline-offset: 2px; }
+    .date-field { flex: 1; max-width: 265px; }
+    button { min-height: 44px; padding: 10px 15px; border: 0; border-radius: 10px; cursor: pointer; font-weight: 700; }
+    button:disabled { cursor: default; opacity: .55; }
+    .today-button { color: var(--green-dark); background: #eaf3ed; }
+    .form-title, .list-title { margin: 0 0 14px; font-size: 1.08rem; }
+    .form-grid { display: grid; grid-template-columns: 130px 1.2fr 1fr 145px; gap: 12px; align-items: end; }
+    .primary { width: 100%; color: #fff; background: var(--green); }
+    .primary:hover { background: var(--green-dark); }
+    .cancel-button { margin-top: 10px; color: #53635a; background: #eef1ed; }
+    .form-message { min-height: 1.35em; margin: 8px 0 0; color: #a23a32; font-size: .88rem; }
+    .list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 28px; }
+    .list-heading .list-title { margin: 0; }
+    .count { color: var(--muted); font-size: .9rem; }
+    .events { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+    .event { display: grid; grid-template-columns: 72px 1fr auto; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fcfdfb; }
+    .event-time { color: var(--green); font-size: 1.05rem; font-variant-numeric: tabular-nums; font-weight: 750; }
+    .event-name { overflow-wrap: anywhere; }
+    .event-details { min-width: 0; display: grid; gap: 4px; }
+    .event-location { color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
+    .actions { display: flex; gap: 7px; }
+    .small-button { min-height: 38px; padding: 7px 11px; color: #385247; background: #edf3ee; font-size: .88rem; }
+    .delete-button { color: #8a3c35; background: #f8eeec; }
+    .empty { margin: 14px 0 0; padding: 24px 16px; border: 1px dashed #cbd5cc; border-radius: 12px; color: var(--muted); text-align: center; }
+    .storage-note { margin: 20px 0 0; color: var(--muted); font-size: .82rem; }
+    @media (max-width: 520px) {
+      .page { width: min(100% - 24px, 720px); padding-top: 28px; }
+      .panel { padding: 18px 14px; }
+      .form-grid { grid-template-columns: 1fr; gap: 10px; }
+      .event { grid-template-columns: 54px 1fr; gap: 9px 12px; padding: 12px; }
+      .actions { grid-column: 2; }
+      .small-button { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <p class="owner-title">林威愷的行程表</p>
+      <p class="eyebrow">每天安排一點，生活更從容</p>
+      <h1>簡易每日行事曆</h1>
+      <p class="intro">查看一天的計畫，輕鬆記下每個行程。</p>
+    </header>
+
+    <section class="panel" aria-label="每日行事曆">
+      <div class="date-row">
+        <label class="date-field" for="selected-date">選擇日期
+          <input id="selected-date" type="date">
+        </label>
+        <button class="today-button" id="today-button" type="button">回到今天</button>
+        <button class="today-button" id="next-day-button" type="button">後一天</button>
+      </div>
+
+      <form id="event-form" novalidate>
+        <h2 class="form-title" id="form-title">新增行程</h2>
+        <div class="form-grid">
+          <label for="event-time">時間
+            <input id="event-time" type="time" required>
+          </label>
+          <label for="event-name">行程名稱
+            <input id="event-name" type="text" maxlength="120" placeholder="例如：讀書、運動或和朋友見面" required>
+          </label>
+          <label for="event-location">行程位置（選填）
+            <input id="event-location" type="text" maxlength="160" placeholder="例如：圖書館、學校或線上會議">
+          </label>
+          <button class="primary" id="submit-button" type="submit">新增行程</button>
+        </div>
+        <button class="cancel-button" id="cancel-edit" type="button" hidden>取消編輯</button>
+        <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+      </form>
+
+      <div class="list-heading">
+        <h2 class="list-title" id="list-title">今日行程</h2>
+        <span class="count" id="event-count"></span>
+      </div>
+      <ul class="events" id="event-list" aria-labelledby="list-title"></ul>
+      <p class="empty" id="empty-state" hidden>這一天還沒有行程，新增一筆開始安排吧。</p>
+      <p class="storage-note">行程會保存在這個瀏覽器的本機資料中。</p>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const dateInput = document.querySelector('#selected-date');
+      const todayButton = document.querySelector('#today-button');
+      const nextDayButton = document.querySelector('#next-day-button');
+      const form = document.querySelector('#event-form');
+      const timeInput = document.querySelector('#event-time');
+      const nameInput = document.querySelector('#event-name');
+      const locationInput = document.querySelector('#event-location');
+      const formTitle = document.querySelector('#form-title');
+      const submitButton = document.querySelector('#submit-button');
+      const cancelEditButton = document.querySelector('#cancel-edit');
+      const message = document.querySelector('#form-message');
+      const listTitle = document.querySelector('#list-title');
+      const eventCount = document.querySelector('#event-count');
+      const eventList = document.querySelector('#event-list');
+      const emptyState = document.querySelector('#empty-state');
+      const storagePrefix = 'simple-daily-calendar:';
+      let editingId = null;
+
+      function localDateString(date = new Date()) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+
+      function storageKey(date) { return storagePrefix + date; }
+
+      function readEvents(date) {
+        try {
+          const value = JSON.parse(localStorage.getItem(storageKey(date)) || '[]');
+          return Array.isArray(value) ? value.filter(item => item && typeof item.id === 'string' && typeof item.time === 'string' && typeof item.name === 'string') : [];
+        } catch (error) {
+          return [];
+        }
+      }
+
+      function saveEvents(date, events) {
+        try {
+          localStorage.setItem(storageKey(date), JSON.stringify(events));
+          return true;
+        } catch (error) {
+          message.textContent = '無法儲存行程，請確認瀏覽器允許本機儲存空間。';
+          return false;
+        }
+      }
+
+      function dateLabel(date) {
+        const [year, month, day] = date.split('-').map(Number);
+        return new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date(year, month - 1, day));
+      }
+
+      function resetForm() {
+        editingId = null;
+        form.reset();
+        formTitle.textContent = '新增行程';
+        submitButton.textContent = '新增行程';
+        cancelEditButton.hidden = true;
+        message.textContent = '';
+      }
+
+      function render() {
+        const date = dateInput.value;
+        const events = readEvents(date).sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name, 'zh-Hant'));
+        listTitle.textContent = `${dateLabel(date)}｜林威愷的行程表`;
+        eventCount.textContent = `${events.length} 筆`;
+        eventList.replaceChildren();
+        emptyState.hidden = events.length > 0;
+
+        for (const event of events) {
+          const item = document.createElement('li');
+          item.className = 'event';
+          const time = document.createElement('time');
+          time.className = 'event-time';
+          time.dateTime = event.time;
+          time.textContent = event.time;
+          const name = document.createElement('span');
+          name.className = 'event-name';
+          name.textContent = event.name;
+          const details = document.createElement('div');
+          details.className = 'event-details';
+          details.append(name);
+          if (event.location) {
+            const location = document.createElement('span');
+            location.className = 'event-location';
+            location.textContent = `地點：${event.location}`;
+            details.append(location);
+          }
+          const actions = document.createElement('div');
+          actions.className = 'actions';
+
+          const editButton = document.createElement('button');
+          editButton.type = 'button';
+          editButton.className = 'small-button';
+          editButton.textContent = '編輯';
+          editButton.setAttribute('aria-label', `編輯 ${event.time} ${event.name}`);
+          editButton.addEventListener('click', () => {
+            editingId = event.id;
+            timeInput.value = event.time;
+            nameInput.value = event.name;
+            locationInput.value = event.location || '';
+            formTitle.textContent = '編輯行程';
+            submitButton.textContent = '儲存修改';
+            cancelEditButton.hidden = false;
+            message.textContent = '';
+            nameInput.focus();
+          });
+
+          const deleteButton = document.createElement('button');
+          deleteButton.type = 'button';
+          deleteButton.className = 'small-button delete-button';
+          deleteButton.textContent = '刪除';
+          deleteButton.setAttribute('aria-label', `刪除 ${event.time} ${event.name}`);
+          deleteButton.addEventListener('click', () => {
+            const updated = readEvents(date).filter(item => item.id !== event.id);
+            if (saveEvents(date, updated)) {
+              if (editingId === event.id) resetForm();
+              render();
+            }
+          });
+
+          actions.append(editButton, deleteButton);
+          item.append(time, details, actions);
+          eventList.append(item);
+        }
+      }
+
+      dateInput.value = localDateString();
+      render();
+
+      dateInput.addEventListener('change', () => {
+        if (!dateInput.value) dateInput.value = localDateString();
+        resetForm();
+        render();
+      });
+
+      todayButton.addEventListener('click', () => {
+        dateInput.value = localDateString();
+        resetForm();
+        render();
+      });
+
+      nextDayButton.addEventListener('click', () => {
+        const [year, month, day] = dateInput.value.split('-').map(Number);
+        const nextDate = new Date(year, month - 1, day);
+        nextDate.setDate(nextDate.getDate() + 1);
+        dateInput.value = localDateString(nextDate);
+        resetForm();
+        render();
+      });
+
+      cancelEditButton.addEventListener('click', resetForm);
+
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const time = timeInput.value;
+        const name = nameInput.value.trim();
+        const location = locationInput.value.trim();
+        if (!time) {
+          message.textContent = '請填寫行程時間。';
+          timeInput.focus();
+          return;
+        }
+        if (!name) {
+          message.textContent = '請填寫行程名稱。';
+          nameInput.focus();
+          return;
+        }
+
+        const date = dateInput.value;
+        const events = readEvents(date);
+        const existing = editingId ? events.find(item => item.id === editingId) : null;
+        const updated = editingId
+          ? events.map(item => item.id === editingId ? { ...item, time, name, location } : item)
+          : [...events, { id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, time, name, location }];
+        if (editingId && !existing) {
+          resetForm();
+          render();
+          return;
+        }
+        if (saveEvents(date, updated)) {
+          resetForm();
+          render();
+          timeInput.focus();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
