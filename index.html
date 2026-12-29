@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>林威愷的行事曆儀表板</title>
+  <style>
+    :root {
+      --bg: #f4f7f5;
+      --surface: rgba(255, 255, 255, 0.84);
+      --surface-2: rgba(237, 243, 239, 0.88);
+      --text: #16241d;
+      --muted: #52645b;
+      --line: rgba(219, 229, 223, 0.9);
+      --accent: #246b55;
+      --accent-dark: #1a503f;
+      --accent-soft: rgba(36, 107, 85, 0.14);
+      --danger: #c0392b;
+      --danger-soft: rgba(253, 236, 234, 0.92);
+      --shadow: 0 12px 32px rgba(20, 48, 36, 0.12);
+      --overlay: rgba(244, 247, 245, 0.68);
+      --cat-study: #2563eb;
+      --cat-game: #7c3aed;
+      --cat-life: #16a34a;
+      --cat-important: #dc2626;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f1419;
+      --surface: rgba(23, 31, 38, 0.84);
+      --surface-2: rgba(31, 42, 51, 0.88);
+      --text: #e9f0ec;
+      --muted: #9cb0a6;
+      --line: rgba(82, 104, 120, 0.55);
+      --accent: #34b38a;
+      --accent-dark: #279471;
+      --accent-soft: rgba(52, 179, 138, 0.22);
+      --danger: #ef6b5b;
+      --danger-soft: rgba(239, 107, 91, 0.22);
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      --overlay: rgba(15, 20, 25, 0.72);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(var(--overlay), var(--overlay)),
+        var(--bg-image, url("./PY.jpg"));
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      background-repeat: no-repeat;
+      color: var(--text);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    button, input, select { font: inherit; color: inherit; }
+
+    .app {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .greeting {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      letter-spacing: -0.02em;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .live-clock {
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--line);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--accent);
+    }
+    .icon-btn {
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: transform 0.12s, background 0.2s;
+    }
+    .icon-btn:hover { background: var(--surface-2); transform: translateY(-1px); }
+
+    /* Layout Grid */
+    .dashboard {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Calendar Sidebar */
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .cal-title { font-size: 1.12rem; font-weight: 800; }
+    .cal-nav { display: flex; gap: 6px; }
+    .cal-nav button {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .cal-nav button:hover { background: var(--accent-soft); color: var(--accent); }
+
+    .weekdays, .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+    .weekdays div {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding-bottom: 6px;
+    }
+    .day-cell {
+      aspect-ratio: 1;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      position: relative;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .day-cell:hover { background: var(--surface-2); }
+    .day-cell.other-month { opacity: 0.35; }
+    .day-cell.today { border-color: var(--accent); color: var(--accent); }
+    .day-cell.selected {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+    .day-cell.selected .dot { background: #ffffff; }
+    .dot.all-done { background: #16a34a; opacity: 0.65; }
+
+    .sidebar-actions {
+      margin-top: 16px;
+    }
+    .btn-soft {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+    .btn-soft:hover { background: var(--accent-soft); color: var(--accent); }
+
+    /* Stats mini box */
+    .stats-box {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--surface-2);
+    }
+    .stats-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .progress-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--line);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    /* Main Panel */
+    .date-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 18px;
+    }
+    .selected-date-title { font-size: 1.25rem; font-weight: 800; margin: 0; }
+    .selected-date-sub { font-size: 0.86rem; color: var(--muted); margin-top: 3px; }
+    .nav-group { display: flex; gap: 8px; }
+    .nav-group .btn-soft { width: auto; }
+
+    /* Form */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 115px 1fr 130px 110px auto;
+      gap: 10px;
+      align-items: end;
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    input, select {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .btn-primary {
+      height: 42px;
+      padding: 0 18px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-cancel {
+      display: none;
+      margin-bottom: 14px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: transparent;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    /* Event List */
+    .list-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 18px 0 12px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .list-head h3 { margin: 0; font-size: 1rem; }
+    .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .events { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    .event-item {
+      display: grid;
+      grid-template-columns: auto 66px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      border-left: 5px solid var(--accent);
+      background: var(--surface);
+      transition: transform 0.12s, opacity 0.2s;
+    }
+    .event-item:hover { transform: translateX(2px); }
+    .event-item.done { opacity: 0.58; }
+    .event-item.done .ev-name { text-decoration: line-through; }
+
+    .event-item[data-cat="study"] { border-left-color: var(--cat-study); }
+    .event-item[data-cat="game"] { border-left-color: var(--cat-game); }
+    .event-item[data-cat="life"] { border-left-color: var(--cat-life); }
+    .event-item[data-cat="important"] { border-left-color: var(--cat-important); }
+
+    .check-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      border: 2px solid var(--line);
+      background: transparent;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 0.85rem;
+      font-weight: 900;
+      color: #ffffff;
+    }
+    .event-item.done .check-btn {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .ev-time {
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      font-size: 0.98rem;
+    }
+    .ev-name { font-weight: 700; font-size: 0.98rem; word-break: break-word; }
+    .ev-meta {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .tag {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .tag.study { background: var(--cat-study); }
+    .tag.game { background: var(--cat-game); }
+    .tag.life { background: var(--cat-life); }
+    .tag.important { background: var(--cat-important); }
+
+    .ev-actions { display: flex; gap: 6px; }
+    .btn-sm {
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: var(--surface-2);
+    }
+    .btn-sm.del { background: var(--danger-soft); color: var(--danger); }
+
+    .empty {
+      padding: 40px 20px;
+      text-align: center;
+      border: 1.5px dashed var(--line);
+      border-radius: 16px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .footer-note {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    @media (max-width: 960px) {
+      .dashboard { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .btn-primary { grid-column: span 2; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <div class="greeting" id="greeting">早安B48B024林威愷</div>
+        <h1>行事曆儀表板</h1>
+      </div>
+      <div class="topbar-right">
+        <div class="live-clock" id="liveClock">--:--:--</div>
+        <button class="icon-btn" id="themeBtn" type="button">🌙 深色模式</button>
+      </div>
+    </header>
+
+    <div class="dashboard">
+      <!-- Left Sidebar: Calendar -->
+      <aside class="card">
+        <div class="cal-header">
+          <div class="cal-title" id="calTitle">2026年 12月</div>
+          <div class="cal-nav">
+            <button id="prevMonth" type="button" title="上個月">‹</button>
+            <button id="nextMonth" type="button" title="下個月">›</button>
+          </div>
+        </div>
+        <div class="weekdays">
+          <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+        </div>
+        <div class="days-grid" id="daysGrid"></div>
+
+        <div class="sidebar-actions">
+          <button class="btn-soft" id="goTodayBtn" type="button">回到今天</button>
+        </div>
+
+        <div class="stats-box">
+          <div class="stats-row">
+            <span>今日達成率</span>
+            <span id="progressText">0 / 0 (0%)</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Main Panel -->
+      <main class="card">
+        <div class="date-bar">
+          <div>
+            <h2 class="selected-date-title" id="selectedDateTitle"></h2>
+            <div class="selected-date-sub" id="selectedDateSub">林威愷的行程表</div>
+          </div>
+          <div class="nav-group">
+            <button class="btn-soft" id="prevDayBtn" type="button">‹ 前一天</button>
+            <button class="btn-soft" id="nextDayBtn" type="button">後一天 ›</button>
+          </div>
+        </div>
+
+        <form id="eventForm" class="form-grid">
+          <div>
+            <label for="evTime">時間</label>
+            <input id="evTime" type="time" required />
+          </div>
+          <div>
+            <label for="evName">行程名稱</label>
+            <input id="evName" type="text" placeholder="例如：讀書、運動、打LOL" required />
+          </div>
+          <div>
+            <label for="evLoc">地點（選填）</label>
+            <input id="evLoc" type="text" placeholder="例如：嶺東科大、家" />
+          </div>
+          <div>
+            <label for="evCat">分類</label>
+            <select id="evCat">
+              <option value="study">課業</option>
+              <option value="game">娛樂/遊戲</option>
+              <option value="life">生活</option>
+              <option value="important">重要</option>
+            </select>
+          </div>
+          <button class="btn-primary" id="submitBtn" type="submit">新增行程</button>
+        </form>
+        <button class="btn-cancel" id="cancelEditBtn" type="button">取消編輯</button>
+
+        <div class="list-head">
+          <h3 id="listCount">0 筆行程</h3>
+          <div class="filter-pills" id="filterPills">
+            <button class="pill active" data-filter="all" type="button">全部</button>
+            <button class="pill" data-filter="study" type="button">課業</button>
+            <button class="pill" data-filter="game" type="button">娛樂/遊戲</button>
+            <button class="pill" data-filter="life" type="button">生活</button>
+            <button class="pill" data-filter="important" type="button">重要</button>
+          </div>
+        </div>
+
+        <ul class="events" id="eventList"></ul>
+        <div class="footer-note">所有行程自動儲存在本機瀏覽器中（localStorage）。</div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "lin_weikai_calendar_v2";
+    const THEME_KEY = "lin_weikai_theme";
+    const CAT_LABELS = { study: "課業", game: "娛樂/遊戲", life: "生活", important: "重要" };
+    const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+
+    // 優先讀取專案同層的 PY.jpg；若在 127.0.0.1 載入不到，再嘗試本機桌面路徑
+    (function setupBackground() {
+      const candidates = [
+        "./PY.jpg",
+        "file:///C:/Users/user/Desktop/PY.jpg"
+      ];
+      const probe = new Image();
+      let idx = 0;
+      function tryNext() {
+        if (idx >= candidates.length) return;
+        const url = candidates[idx++];
+        probe.onload = () => {
+          document.body.style.setProperty("--bg-image", `url("${url}")`);
+        };
+        probe.onerror = tryNext;
+        probe.src = url;
+      }
+      tryNext();
+    })();
+
+    const pad = (n) => String(n).padStart(2, "0");
+    const toDateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    let data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    let today = new Date();
+    let selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    let viewYear = selectedDate.getFullYear();
+    let viewMonth = selectedDate.getMonth();
+    let editingId = null;
+    let activeFilter = "all";
+
+    const el = (id) => document.getElementById(id);
+
+    // Live clock & greeting
+    function updateClock() {
+      const now = new Date();
+      el("liveClock").textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const h = now.getHours();
+      const greet = h < 12 ? "早安" : h < 18 ? "午安" : "晚上好";
+      el("greeting").textContent = `${greet}，B48B024林威愷`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Theme toggle
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      el("themeBtn").textContent = theme === "dark" ? "☀️ 淺色模式" : "🌙 深色模式";
+      localStorage.setItem(THEME_KEY, theme);
+    }
+    applyTheme(localStorage.getItem(THEME_KEY) || "light");
+    el("themeBtn").addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      applyTheme(next);
+    });
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function renderCalendar() {
+      el("calTitle").textContent = `${viewYear}年 ${viewMonth + 1}月`;
+      const grid = el("daysGrid");
+      grid.innerHTML = "";
+
+      const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+      const todayKey = toDateKey(today);
+      const selectedKey = toDateKey(selectedDate);
+
+      for (let i = 0; i < 42; i++) {
+        let cellDate;
+        let isOther = false;
+        if (i < firstDay) {
+          cellDate = new Date(viewYear, viewMonth - 1, prevMonthDays - firstDay + 1 + i);
+          isOther = true;
+        } else if (i >= firstDay + daysInMonth) {
+          cellDate = new Date(viewYear, viewMonth + 1, i - firstDay - daysInMonth + 1);
+          isOther = true;
+        } else {
+          cellDate = new Date(viewYear, viewMonth, i - firstDay + 1);
+        }
+
+        const key = toDateKey(cellDate);
+        const dayEvents = data[key] || [];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "day-cell";
+        if (isOther) btn.classList.add("other-month");
+        if (key === todayKey) btn.classList.add("today");
+        if (key === selectedKey) btn.classList.add("selected");
+
+        btn.innerHTML = `<span>${cellDate.getDate()}</span>`;
+        if (dayEvents.length > 0) {
+          const allDone = dayEvents.every((ev) => ev.done);
+          const dot = document.createElement("span");
+          dot.className = `dot ${allDone ? "all-done" : ""}`;
+          btn.appendChild(dot);
+        }
+
+        btn.addEventListener("click", () => {
+          selectedDate = cellDate;
+          viewYear = cellDate.getFullYear();
+          viewMonth = cellDate.getMonth();
+          resetForm();
+          renderAll();
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    function renderEvents() {
+      const key = toDateKey(selectedDate);
+      el("selectedDateTitle").textContent =
+        `${selectedDate.getFullYear()}年${selectedDate.getMonth() + 1}月${selectedDate.getDate()}日 ${WEEKDAYS[selectedDate.getDay()]}`;
+
+      const allEvents = (data[key] || []).sort((a, b) => a.time.localeCompare(b.time));
+      const doneCount = allEvents.filter((e) => e.done).length;
+      const pct = allEvents.length ? Math.round((doneCount / allEvents.length) * 100) : 0;
+      el("progressText").textContent = `${doneCount} / ${allEvents.length} (${pct}%)`;
+      el("progressFill").style.width = `${pct}%`;
+
+      const filtered = activeFilter === "all"
+        ? allEvents
+        : allEvents.filter((e) => e.cat === activeFilter);
+
+      el("listCount").textContent = `${filtered.length} 筆行程`;
+      const list = el("eventList");
+      list.innerHTML = "";
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<li class="empty">這一天目前沒有符合條件的行程，新增一筆開始安排吧！</li>`;
+        return;
+      }
+
+      filtered.forEach((ev) => {
+        const li = document.createElement("li");
+        li.className = `event-item ${ev.done ? "done" : ""}`;
+        li.dataset.cat = ev.cat || "life";
+        li.innerHTML = `
+          <button class="check-btn" type="button" title="標記完成">${ev.done ? "✓" : ""}</button>
+          <div class="ev-time">${ev.time}</div>
+          <div>
+            <div class="ev-name"></div>
+            <div class="ev-meta">
+              <span class="tag ${ev.cat || "life"}">${CAT_LABELS[ev.cat] || "生活"}</span>
+              ${ev.loc ? `<span>📍 ${ev.loc}</span>` : ""}
+            </div>
+          </div>
+          <div class="ev-actions">
+            <button class="btn-sm edit-btn" type="button">編輯</button>
+            <button class="btn-sm del del-btn" type="button">刪除</button>
+          </div>
+        `;
+        li.querySelector(".ev-name").textContent = ev.name;
+
+        li.querySelector(".check-btn").addEventListener("click", () => {
+          ev.done = !ev.done;
+          saveData();
+          renderAll();
+        });
+        li.querySelector(".edit-btn").addEventListener("click", () => {
+          editingId = ev.id;
+          el("evTime").value = ev.time;
+          el("evName").value = ev.name;
+          el("evLoc").value = ev.loc || "";
+          el("evCat").value = ev.cat || "study";
+          el("submitBtn").textContent = "更新行程";
+          el("cancelEditBtn").style.display = "inline-block";
+          el("evName").focus();
+        });
+        li.querySelector(".del-btn").addEventListener("click", () => {
+          data[key] = (data[key] || []).filter((item) => item.id !== ev.id);
+          if (data[key].length === 0) delete data[key];
+          saveData();
+          renderAll();
+        });
+
+        list.appendChild(li);
+      });
+    }
+
+    function resetForm() {
+      editingId = null;
+      el("eventForm").reset();
+      el("submitBtn").textContent = "新增行程";
+      el("cancelEditBtn").style.display = "none";
+    }
+
+    function renderAll() {
+      renderCalendar();
+      renderEvents();
+    }
+
+    el("eventForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const key = toDateKey(selectedDate);
+      const time = el("evTime").value;
+      const name = el("evName").value.trim();
+      const loc = el("evLoc").value.trim();
+      const cat = el("evCat").value;
+      if (!time || !name) return;
+
+      if (!data[key]) data[key] = [];
+      if (editingId) {
+        const target = data[key].find((item) => item.id === editingId);
+        if (target) Object.assign(target, { time, name, loc, cat });
+      } else {
+        data[key].push({ id: Date.now().toString(36), time, name, loc, cat, done: false });
+      }
+      saveData();
+      resetForm();
+      renderAll();
+    });
+
+    el("cancelEditBtn").addEventListener("click", resetForm);
+
+    el("prevMonth").addEventListener("click", () => {
+      viewMonth--;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      renderCalendar();
+    });
+    el("nextMonth").addEventListener("click", () => {
+      viewMonth++;
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      renderCalendar();
+    });
+
+    el("goTodayBtn").addEventListener("click", () => {
+      selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      viewYear = selectedDate.getFullYear();
+      viewMonth = selectedDate.getMonth();
+      renderAll();
+    });
+
+    el("prevDayBtn").addEventListener("click", () => {
+      selectedDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate() - 1);
+      viewYear = selectedDate.getFullYear();
+      viewMonth = selectedDate.getMonth();
+      renderAll();
+    });
+    el("nextDayBtn").addEventListener("click", () => {
+      selectedDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate() + 1);
+      viewYear = selectedDate.getFullYear();
+      viewMonth = selectedDate.getMonth();
+      renderAll();
+    });
+
+    el("filterPills").addEventListener("click", (e) => {
+      if (!e.target.classList.contains("pill")) return;
+      document.querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
+      e.target.classList.add("active");
+      activeFilter = e.target.dataset.filter;
+      renderEvents();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
